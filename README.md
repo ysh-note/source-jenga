@@ -1,6 +1,6 @@
 # 하나만 빼 보세요 (출처 젠가)
 
-**배포 주소:** https://source-jenga.vercel.app · **시연 영상:** [docs/demo.mp4](docs/demo.mp4)
+**배포 주소:** https://source-jenga.vercel.app · **시연 영상:** https://www.youtube.com/watch?v=_EDhAANVEMo ([docs/demo.mp4](docs/demo.mp4))
 
 AI가 뽑은 추천 1위에서 출처 블록을 하나 빼고, 1위가 버티는지 보는 정적 웹사이트입니다. 데이터는 [GenRank.com](https://www.genrank.com) API v2의 `2026-12-20` 주 측정값입니다.
 
