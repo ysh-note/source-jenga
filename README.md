@@ -1,5 +1,7 @@
 # 하나만 빼 보세요 (출처 젠가)
 
+**배포 주소:** https://source-jenga.vercel.app · **시연 영상:** [docs/demo.mp4](docs/demo.mp4)
+
 AI가 뽑은 추천 1위에서 출처 블록을 하나 빼고, 1위가 버티는지 보는 정적 웹사이트입니다. 데이터는 [GenRank.com](https://www.genrank.com) API v2의 `2026-12-20` 주 측정값입니다.
 
 ## 누가, 언제, 무엇을
@@ -109,4 +111,7 @@ npm run check-phone  # 6폭·4개 탭 화면 실측 → docs/
 
 ## 만든 도구
 
-Claude, Codex, Gemini
+- AI 도구: Claude Sonnet 5.6·Opus 5.6, OpenAI Codex GPT-6.3-Astra, Google Gemini (설계, 코드 작성·검토, 문서 초안)
+- 수치 산출: 화면의 순위·출처·수치는 AI 생성이 아니라 GenRank.com API v2 응답과 규칙 기반 코드(`lib/jenga.mjs`), 외부 HTTP 점검으로 계산했습니다.
+- 글꼴: Pretendard Variable (SIL OFL 1.1)
+- 시연 영상: Chrome headless 화면 녹화 + MeloTTS 한국어 내레이션 + FFmpeg ([docs/demo.mp4](docs/demo.mp4), `scripts/record-demo.mjs`)
