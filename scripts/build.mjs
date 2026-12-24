@@ -44,6 +44,10 @@ function prepare(snapshot) {
     .map((c) => ({ ...c, seg: catSeg(c.key), flip: findSingleDropFlips(c.entities, c.links)[0] ?? null }));
   disambiguate(categories, (c) => c.key);
 
+  // 화면 배지에 쓸 HTTP 응답 코드를 실측 결과에서 주소별로 붙인다.
+  const codes = new Map((snapshot.urlCheck?.results ?? []).map((r) => [r.url, r.status]));
+  for (const c of categories) for (const d of c.domains) for (const u of d.urls) u.status = codes.get(u.url) ?? null;
+
   // 브랜드: 어느 분야든 5위 안이거나 2개 이상 분야에 나온 곳.
   const brandMap = new Map();
   for (const cat of categories) {

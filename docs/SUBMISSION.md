@@ -5,25 +5,23 @@
 ## 작품 설명
 
 [누가·언제·첫 화면]
-AI 추천 1위를 받고 결제·예약·계약·신청하기 직전, 자사 홈페이지나 블로그에 치우친 답인지 확인하려는 사람이 엽니다. 부동산 관리업체의 "1위 자사 houseman.co.kr 빼기"를 누르면 하우스맨 51→18, CBRE Korea 33으로 1위가 바뀝니다. 탭: 조경·동물병원·신용카드(banksalad.com을 빼면 공동 1위 26).
+AI 추천 1위를 받고 계약·예약·신청하기 직전, 자사 홈페이지나 블로그에 치우친 답인지 확인하려는 사람이 엽니다. 부동산 관리업체의 "1위 자사 houseman.co.kr 빼기"를 누르면 하우스맨 51→18, CBRE Korea 33으로 1위가 바뀝니다.
 
 [실측: 80개 소비 분야, 2026-12-20 주]
 · 출처 하나로 1위 역전: 단독 1위 37/72(51.4%)
-· 자사·운영사 홈페이지에 기대는 1위가 그곳을 빼면 바뀜: 12/27(44.4%)
-· genrank.com을 다시 인용: 72/80(90.0%)
-· blog.naver.com 인용률(80개 합산): 검색형 AI 3종 64.6%(1129/1748), API AI 3종 0.0%(0/1749)
-· 외부 URL 120건: 정상·리디렉션 116, 차단 3, 404 1
-검색형은 Naver AI Briefing·Naver AI Tab·Google AI Overviews, API는 GPT-6 Luna·Claude Haiku 5.5·Gemini 3.5 Flash-Lite입니다.
+· 자사·운영사 홈페이지를 빼면 바뀜: 12/27(44.4%)
+· genrank.com 재인용: 72/80(90.0%)
+· blog.naver.com 인용률: 검색형 AI 3종 64.6%(1129/1748), API AI 3종 0.0%(0/1749)
+· 외부 URL 120건: 정상·리디렉션 116, 차단 3, 404 1 (URL 옆 "열림 200" 같은 배지)
 
 [계산]
-상위 15개 브랜드별 max(0, 답변 수 − 제거 도메인별 동시 인용 답변 수 합). 중복 차감되므로 감소 폭은 상한치. 기존 단독 1위를 초과하면 새 선두가 공동이어도 역전. 4주 답변 순위이며 GenRank 공식 순위는 따로 표시합니다.
+max(0, 답변 수 − 뺀 도메인의 동시 인용 답변 수 합). 감소 폭은 상한치. 4주 답변 순위이며 GenRank 공식 순위는 따로 표시.
 
 [다음 행동·재방문]
-독립 출처 확인(자사·genrank.com 제외) → 제외 재질문 복사 → /c/{key}?drop= 공유 → 내 검증함(localStorage)에서 제거 상태를 다시 열고 새 주 1위 변화 비교.
-블록 하나씩 빼기, 자사·블로그·재인용 칩, 되돌리기, 분야·브랜드 검색, AI 모델별 출처 편향 표도 있습니다.
+독립 출처 확인 → 제외 재질문 복사 → ?drop= 공유 → 상단 "내 검증함"(localStorage)에서 새 주 1위 변화 비교. "다음 주 알림 (.ics)"은 다음 측정 주 일요일 9시(KST) 캘린더 일정 파일(분야·URL·뺀 출처)을 내려받습니다.
 
 [바깥 자료·기기 기능]
-data/brand-domains.json+이름 규칙, 외부 URL HTTP HEAD 실측(404 주소는 링크하지 않음), localStorage, 클립보드, 공유 주소
+자사 도메인 대응표, 외부 URL HTTP HEAD 실측(404는 링크 없음), localStorage, 클립보드, 캘린더(.ics), 공유 주소
 
 [GenRank API v2 경로 6종]
 GET /api/v2/runs
@@ -34,18 +32,21 @@ GET /api/v2/categories/{key}/graph
 GET /api/v2/categories/{key}/rankings
 
 [검색 노출·GenRank 연결]
-/c/ 80·/e/ 398·/s/ 134·홈·/how, 총 614개 정적 HTML. 고유 제목·설명·OG PNG 614장, robots.txt·sitemap.xml. 모든 순위·출처에 GenRank 링크와 측정 주 표시.
+/c/ 80·/e/ 398·/s/ 134·홈·/how, 총 614개 정적 HTML. 고유 제목·설명·OG PNG 614장, robots.txt·sitemap.xml. GenRank 링크와 측정 주 표시. 예:
+https://source-jenga.vercel.app/c/services-realestate-property-management
+https://source-jenga.vercel.app/e/%ED%95%98%EC%9A%B0%EC%8A%A4%EB%A7%A8
+https://source-jenga.vercel.app/s/blog.naver.com
+https://source-jenga.vercel.app/how
 
 [디자인·모바일]
-종이색 바탕, 큰 숫자, 오크 우드 10블록(2-3-2-3), 붉은 틀, 역전 시 기울기. Chrome headless(844px): 6폭 30/30, 4탭 전후 80개 검사 통과.
-증빙: docs/phone-check.md, phone-layout.md, phone2.png, demo.mp4
+큰 숫자와 나무 10블록(2-3-2-3). Chrome 실측 6폭 30/30, 4탭 80/80 통과. 배치표·폭별 규칙·화면은 README에 있습니다.
 
 [오류·지연·빈 결과]
-0건은 판정 불가·다시 쌓기, 검색 1.2초 지연 안내·실패 재시도·빈 결과 제안, 저장 차단은 공유 안내, 복사 차단은 직접 복사 상자. JS 없이도 열람 가능.
+public/app.js: 목록 10초 제한, 1.2초 지연 안내, 실패·오프라인 "다시 받기", 빈 결과 제안, 저장·복사 차단 안내.
+lib/render.mjs: 0건 판정 불가, 갱신 실패·14일 경과 경고.
 
 [실행·갱신]
-npm run build / npm start(localhost:3300) / npm test / npm run refresh
-refresh는 수집용 GENRANK_API_KEY로 /runs의 새 주를 감지·캐시하며, 이후 재빌드·배포합니다. 14일 경과 시 상단 경고.
+npm run build / start / test / refresh. refresh는 GENRANK_API_KEY로 새 주를 감지·캐시하며 이후 재빌드·배포합니다.
 배포: https://source-jenga.vercel.app
 
 ## 쓴 도구

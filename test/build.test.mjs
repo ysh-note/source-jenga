@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { simulateJenga } from '../lib/jenga.mjs';
-import { afterHtml, esc, evidenceFor, leaderHtml, linkText, parseDrop, presetsHtml, rankingHtml, safeUrl, selfDomainsOf, towerHtml, towerSlots, verdictHtml } from '../lib/render.mjs';
+import { afterHtml, alarmIcs, checkBadge, statusNotice, esc, evidenceFor, leaderHtml, linkText, parseDrop, presetsHtml, rankingHtml, safeUrl, selfDomainsOf, towerHtml, towerSlots, verdictHtml } from '../lib/render.mjs';
 import { resolveFile } from '../server.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -229,7 +229,7 @@ test('네이버 블로그 프리셋은 두 블로그 도메인을 함께 뺀다'
 test('404 로 확인된 주소는 배지를 달고 링크하지 않는다', () => {
   const cat = snapshot.categories.find((c) => c.key === 'services-legal-immigration');
   const html = read(`c/${cat.key}/index.html`);
-  assert.match(html, /404 삭제 확인/);
+  assert.match(html, /<span class="badge dead">없음 404<\/span>/);
   assert.doesNotMatch(html, /href="https:\/\/www\.iminlawyer\.com\/"/);
   // /how 점검표도 같은 기준이다.
   const how = read('how/index.html');
@@ -289,6 +289,64 @@ test('제출문은 글자 수 제한 안이고 실측 수치·증빙 파일이 �
   assert.ok(body.includes(`총 ${html}개 정적 HTML`), `정적 HTML ${html}`);
   assert.ok(body.includes(`OG PNG ${readdirSync(`${dist}og`, { recursive: true }).filter((f) => f.endsWith('.png')).length}장`));
   for (const f of ['phone-check.md', 'phone-layout.md', 'phone2.png', 'demo.mp4']) assert.ok(existsSync(`${root}docs/${f}`), f);
+});
+
+test('뺀 뒤에 .ics 알림 버튼이 있고 일정은 다음 측정 주 일요일 9시(KST)다', () => {
+  const cat = snapshot.categories.find((c) => c.key === 'services-realestate-property-management');
+  const dropped = new Set(['houseman.co.kr']);
+  assert.match(afterHtml(cat, dropped), /data-ics>다음 주 알림 \(\.ics\)<\/button>/);
+  const url = `https://source-jenga.vercel.app/c/${cat.key}?drop=houseman.co.kr`;
+  const make = (now) => alarmIcs({ week: '2026-12-20', key: cat.key, name: '가, 나; 다', url, dropped, now: Date.parse(now) });
+  const ics = make('2026-12-24T00:00:00Z');
+  assert.match(ics, /^BEGIN:VCALENDAR\r\n/);
+  assert.match(ics, /\r\nDTSTART:20261227T000000Z\r\n/);
+  const flat = ics.replaceAll('\r\n ', '');
+  assert.ok(flat.includes('SUMMARY:가\\, 나\\; 다 1위 다시 확인'));
+  assert.ok(flat.includes('뺀 출처: houseman.co.kr'));
+  assert.ok(flat.includes(`\r\nURL:${url}\r\n`));
+  for (const line of ics.split('\r\n')) assert.ok(Buffer.byteLength(line) <= 75, line);
+  // 이미 지난 일요일이면 다가오는 주로 넘긴다.
+  assert.match(make('2027-01-05T00:00:00Z'), /DTSTART:20270110T000000Z/);
+});
+
+test('상단 검증함 링크와 안내 문구가 있고 모델 표는 접혀 있다', () => {
+  assert.match(read('index.html'), /id="box-link" href="#box-section">내 검증함</);
+  assert.match(read('how/index.html'), /id="box-link" href="\/#box-section">/);
+  for (const page of ['index.html', 'c/services-financial-creditcards/index.html']) {
+    const html = read(page);
+    assert.match(html, /담아 두면 다음 측정 주\(매주 일요일\)에 1위가 유지됐는지 바뀌었는지 바로 비교합니다/);
+    assert.match(html, /<section class="models"><details><summary>AI 모델별 출처 차이 보기 \(검색형 3종 vs API 3종\)<\/summary>.*<table>.*<\/table><\/details>/s, page);
+  }
+});
+
+test('HTTP 실측 배지는 받은 응답 코드를 쓰고 실측하지 않은 주소에는 없다', () => {
+  assert.match(checkBadge({ check: 'ok', status: 200 }), />열림 200</);
+  assert.match(checkBadge({ check: 'redirect', status: 302 }), />이동 302</);
+  assert.match(checkBadge({ check: 'bot_blocked', status: 429 }), />차단 429</);
+  assert.match(checkBadge({ check: 'dead_link', status: 404 }), />없음 404</);
+  assert.equal(checkBadge({ check: null }), '');
+  assert.equal(checkBadge({ check: 'timeout_or_error' }), '');
+  assert.match(read('index.html'), /<span class="badge">열림 200<\/span>/);
+});
+
+test('갱신 실패 사유와 14일 경과를 경고한다', () => {
+  const now = Date.parse('2026-12-24T00:00:00Z');
+  assert.deepEqual(statusNotice('2026-12-20', { status: 'ok', latestWeek: '2026-12-20' }, now), []);
+  assert.match(statusNotice('2026-12-20', { status: 'error', reason: '연속 3회 요청 실패' }, now)[0], /실패했습니다\. \(사유: 수집 중 일시적 오류\)/);
+  assert.match(statusNotice('2026-12-20', { status: 'error', reason: 'GENRANK_API_KEY 없음' }, now)[0], /API 인증 설정 확인 필요/);
+  assert.match(statusNotice('2026-12-06', { status: 'ok' }, now).join(' '), /2주가 넘었습니다/);
+});
+
+test('README 배치표는 실측표와 같고, 예시 주소는 빌드한 페이지로 이어진다', async () => {
+  const doc = (name) => readFileSync(root + name, 'utf8');
+  const rows = (text) => text.split('\n').filter((l) => /^\| \d+ \|/.test(l)).map((l) => l.split('|').map((c) => c.trim()).filter((c) => c && !c.startsWith('`')));
+  assert.equal(rows(doc('README.md')).length, 10);
+  assert.deepEqual(rows(doc('README.md')), rows(doc('docs/phone-layout.md')));
+  for (const name of ['README.md', 'docs/SUBMISSION.md']) {
+    const paths = [...doc(name).matchAll(/https:\/\/source-jenga\.vercel\.app(\/(?:c|e|s|how)[^\s|)]*)/g)].map((m) => m[1]);
+    assert.equal(paths.length, 4, name);
+    for (const path of paths) assert.ok(await resolveFile(path, dist), `${name} ${path}`);
+  }
 });
 
 test('서버는 dist 밖을 읽지 않는다', async () => {

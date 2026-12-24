@@ -60,21 +60,25 @@ function measure() {
 }
 
 function layout() {
+  // [이름, 위치를 재는 선택자, 글자 크기·굵기를 재는 대표 글자]
   const targets = [
-    ['상단 바', '.top'],
-    ['제목', '.masthead h1'],
-    ['상황 한 줄', '#situation'],
-    ['대표 사례 탭', '.tabs'],
-    ['선두 숫자', '#leader'],
-    ['젠가 탑', '#tower .tower'],
-    ['핵심 빼기 버튼', '#controls .primary'],
-    ['칩', '#controls .presets'],
-    ['되돌리기·초기화', '#controls .history'],
-    ['판정 문장', '#verdict'],
+    ['상단 바', '.top', '.brand'],
+    ['제목', '.masthead h1', '.masthead h1'],
+    ['상황 한 줄', '#situation', '#situation'],
+    ['대표 사례 탭', '.tabs', '.tabs a[aria-current]'],
+    ['선두 숫자', '#leader', '#leader .lead-num'],
+    ['젠가 탑', '#tower .tower', '#tower .jenga-block'],
+    ['핵심 빼기 버튼', '#controls .primary', '#controls .primary'],
+    ['칩', '#controls .presets', '#controls .chip'],
+    ['되돌리기·초기화', '#controls .history', '#controls .history button'],
+    ['판정 문장', '#verdict', '#verdict p'],
   ];
-  return targets.map(([name, sel]) => {
+  return targets.map(([name, sel, textSel]) => {
     const r = document.querySelector(sel)?.getBoundingClientRect();
-    return r ? { name, sel, x: Math.round(r.x), y: Math.round(r.y + scrollY), w: Math.round(r.width), h: Math.round(r.height) } : { name, sel };
+    if (!r) return { name, sel };
+    const text = document.querySelector(textSel);
+    const s = text && getComputedStyle(text);
+    return { name, sel, y: Math.round(r.y + scrollY), w: Math.round(r.width), h: Math.round(r.height), font: s ? `${parseFloat(s.fontSize)}px` : '-', weight: s ? s.fontWeight : '-' };
   });
 }
 
@@ -171,8 +175,8 @@ await writeFile(
 );
 await writeFile(
   new URL('phone-layout.md', DOCS),
-  `# 390×844 요소 좌표\n\n\`npm run check-phone\` 자동 생성 (${stamp}). 단위 CSS px, 문서 왼쪽 위 기준.\n\n| 요소 | 선택자 | x | y | 너비 | 높이 | 아래끝 | 첫 화면 |\n|---|---|---|---|---|---|---|---|\n${points
-    .map((p) => (p.w === undefined ? `| ${p.name} | \`${p.sel}\` | 없음 | | | | | |` : `| ${p.name} | \`${p.sel}\` | ${p.x} | ${p.y} | ${p.w} | ${p.h} | ${p.y + p.h} | ${p.y + p.h <= HEIGHT ? '안' : '넘음'} |`))
+  `# 390×844 요소 좌표\n\n\`npm run check-phone\` 자동 생성 (${stamp}). 단위 CSS px, 위에서부터는 문서 위 끝 기준. 글자·굵기는 그 요소의 대표 글자 값.\n\n| 순서 | 무엇 | 선택자 | 위에서부터 | 높이 | 폭 | 글자 | 굵기 |\n|---|---|---|---|---|---|---|---|\n${points
+    .map((p, i) => (p.w === undefined ? `| ${i + 1} | ${p.name} | \`${p.sel}\` | 없음 | | | | |` : `| ${i + 1} | ${p.name} | \`${p.sel}\` | ${p.y} | ${p.h} | ${p.w} | ${p.font} | ${p.weight} |`))
     .join('\n')}\n`,
 );
 

@@ -1,6 +1,6 @@
 // 젠가 조작, 공유 주소, 검증함, 검색. 그리기는 빌드와 같은 lib/render.mjs 를 쓴다.
 import {
-  afterHtml, detailHtml, esc, excludeQuestion, isStale, parseDrop, playHtml, presetsHtml, rankingHtml, sourceTableHtml,
+  afterHtml, alarmIcs, detailHtml, esc, excludeQuestion, isStale, parseDrop, playHtml, presetsHtml, rankingHtml, sourceTableHtml,
   leaderHtml, staleMessage, towerHtml, verdictHtml,
 } from './lib/render.mjs';
 import { simulateJenga } from './lib/jenga.mjs';
@@ -130,6 +130,19 @@ async function copy(text, done) {
   }
 }
 
+// ---------- 다음 주 알림 ----------
+
+function downloadAlarm() {
+  const text = alarmIcs({ week: data.week, key: cat.key, name: cat.name, url: shareUrl(), dropped, now: Date.now() });
+  const href = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
+  const link = Object.assign(document.createElement('a'), { href, download: `source-jenga-${cat.key}.ics` });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 10_000);
+  toast('알림 파일을 받았습니다. 열어서 캘린더에 추가하세요.');
+}
+
 // ---------- 내 검증함 ----------
 
 function readBox() {
@@ -168,10 +181,15 @@ function save() {
   drawBox();
 }
 
+let boxRun = 0;
 async function drawBox() {
+  const run = ++boxRun;
+  const list = readBox();
+  // 상단 링크는 검증함 구역이 없는 페이지에도 있다.
+  const link = $('#box-link');
+  if (link) link.textContent = list?.length ? `내 검증함 (${list.length})` : '내 검증함';
   const box = $('#box');
   if (!box) return;
-  const list = readBox();
   if (!list) {
     box.innerHTML = '<p class="small">이 브라우저가 저장 공간을 막아 검증함을 쓸 수 없습니다.</p>';
     return;
@@ -180,11 +198,23 @@ async function drawBox() {
     box.innerHTML = '<p class="small">담은 항목이 없습니다.</p>';
     return;
   }
-  const index = await loadIndex().catch(() => null);
-  box.innerHTML = `<ul class="plain">${list
+  // 저장한 목록은 먼저 보여 주고, 비교 결과는 목록을 받은 뒤에 채운다.
+  const render = (index, pending, status) => {
+    if (run === boxRun) box.innerHTML = `${status}${boxList(list, index, pending)}`;
+  };
+  render(null, '새 측정과 비교하는 중', '');
+  try {
+    render(await loadIndex(() => render(null, '새 측정과 비교하는 중', `<p>${SLOW_MESSAGE}</p>`)), '', '');
+  } catch {
+    render(null, '새 측정과 비교하지 못했습니다', failHtml());
+  }
+}
+
+function boxList(list, index, pending) {
+  return `<ul class="plain">${list
     .map((x) => {
       const now = index?.categories.find((c) => c.key === x.key);
-      let note = '새 측정과 비교하지 못했습니다';
+      let note = pending || '새 측정과 비교하지 못했습니다';
       if (now) {
         if (index.week === x.week) note = '저장 후 새 측정 없음';
         else if (now.first === x.first) note = `${index.week} 주에도 ${now.tied ? '공동 1위' : '1위 유지'}`;
@@ -198,9 +228,22 @@ async function drawBox() {
 
 // ---------- 검색 ----------
 
+const SLOW_MESSAGE = '분야 목록을 불러오는 중입니다. 연결이 느립니다.';
+const failHtml = () =>
+  `<p class="red">${navigator.onLine === false ? '인터넷 연결이 끊겨 분야 목록을 받지 못했습니다.' : '분야 목록을 불러오지 못했습니다.'}</p><button type="button" data-retry>다시 받기</button>`;
+
+/** AbortSignal.timeout 이 없는 브라우저는 AbortController 로 같은 제한을 건다. */
+function timeoutSignal(ms) {
+  if (AbortSignal.timeout) return AbortSignal.timeout(ms);
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
+
 let indexPromise;
-function loadIndex() {
-  indexPromise ??= fetch('/data/index.json', { signal: AbortSignal.timeout(10_000) })
+/** 10초에 끊고, 1.2초가 넘으면 onSlow 를 부른다. 실패한 요청은 버려서 "다시 받기"가 새로 요청한다. */
+function loadIndex(onSlow) {
+  indexPromise ??= fetch('/data/index.json', { signal: timeoutSignal(10_000) })
     .then((res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
@@ -209,7 +252,8 @@ function loadIndex() {
       indexPromise = undefined;
       throw err;
     });
-  return indexPromise;
+  const slow = onSlow && setTimeout(onSlow, 1200);
+  return indexPromise.finally(() => clearTimeout(slow));
 }
 
 const fold = (v) => String(v ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, '');
@@ -225,17 +269,14 @@ async function search() {
     out.innerHTML = '';
     return;
   }
-  const slow = setTimeout(() => {
-    if (run === searchRun) out.innerHTML = '<p>검색 색인을 불러오는 중입니다. 아래 전체 목록은 바로 쓸 수 있습니다.</p>';
-  }, 1200);
   let index;
   try {
-    index = await loadIndex();
+    index = await loadIndex(() => {
+      if (run === searchRun) out.innerHTML = `<p>${SLOW_MESSAGE}</p><p class="small">아래 전체 목록은 바로 쓸 수 있습니다.</p>`;
+    });
   } catch {
-    if (run === searchRun) out.innerHTML = '<p class="red">검색 색인을 불러오지 못했습니다.</p><button type="button" data-retry>다시 시도</button>';
+    if (run === searchRun) out.innerHTML = failHtml();
     return;
-  } finally {
-    clearTimeout(slow);
   }
   if (run !== searchRun) return;
   const cats = index.categories
@@ -253,9 +294,13 @@ async function search() {
 // ---------- 이벤트 ----------
 
 document.addEventListener('click', (event) => {
-  const el = event.target.closest('[data-toggle], [data-preset], [data-reset], [data-undo], [data-copy], [data-share], [data-save], [data-remove], [data-retry], [data-tab]');
+  const el = event.target.closest('[data-toggle], [data-preset], [data-reset], [data-undo], [data-copy], [data-share], [data-save], [data-ics], [data-remove], [data-retry], [data-tab]');
   if (!el) return;
-  if (el.hasAttribute('data-retry')) return void search();
+  if (el.hasAttribute('data-retry')) {
+    // 분야 페이지에는 검색창이 없다.
+    if ($('#q')) search();
+    return void drawBox();
+  }
   if (el.hasAttribute('data-remove')) {
     writeBox((readBox() ?? []).filter((x) => x.key !== el.dataset.remove));
     return void drawBox();
@@ -276,6 +321,7 @@ document.addEventListener('click', (event) => {
   } else if (el.hasAttribute('data-copy')) copy(excludeQuestion(cat, dropped), '질문을 복사했습니다. 쓰던 AI에 붙여 넣으세요.');
   else if (el.hasAttribute('data-share')) copy(shareUrl(), '이 상태의 주소를 복사했습니다.');
   else if (el.hasAttribute('data-save')) save();
+  else if (el.hasAttribute('data-ics')) downloadAlarm();
 });
 
 function switchTab(tab) {
@@ -298,3 +344,5 @@ if (cat) {
   draw();
 }
 drawBox();
+// 검증함 구역은 스크립트가 켜진 뒤에 보이므로 #box-section 으로 들어온 경우 다시 옮긴다.
+if (location.hash === '#box-section') $('#box-section')?.scrollIntoView();

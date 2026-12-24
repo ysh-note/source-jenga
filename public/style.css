@@ -28,7 +28,8 @@ small { display: block; }
 
 .top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 max(16px, calc((100% - 1128px) / 2)); border-bottom: 1px solid var(--ink); }
 .top a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; text-decoration: none; }
-.top nav { display: flex; gap: 12px; font-size: 13px; }
+.top nav { display: flex; gap: 12px; font-size: 13px; white-space: nowrap; }
+.js .top a.js-only { display: inline-flex !important; }
 .brand { font-weight: 800; }
 .notice { margin: 0; padding: 8px 16px; background: var(--red2); border-bottom: 1px solid var(--red); font-size: 13px; }
 main, footer { max-width: 1160px; margin: 0 auto; padding: 0 16px; min-width: 0; }
@@ -124,6 +125,9 @@ table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 
 th, td { text-align: left; vertical-align: top; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; word-break: break-all; }
 code { font-size: 12px; }
 .models th[colspan] { padding-top: 12px; border-bottom-color: var(--ink); }
+.models summary { min-height: 44px; padding: 10px 0; font-size: 15px; font-weight: 800; cursor: pointer; }
+.badge { display: inline-block; font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--ink2); border: 1px solid var(--edge); border-radius: 3px; padding: 0 4px; white-space: nowrap; }
+.badge.dead { color: var(--redtext); border-color: var(--red); }
 
 #toast { position: fixed; left: 16px; right: 16px; bottom: 12px; margin: 0 auto; max-width: 480px; padding: 10px 14px; background: var(--ink); color: var(--paper); font-size: 13px; border-radius: 3px; }
 #toast:empty { display: none; }
@@ -131,6 +135,8 @@ code { font-size: 12px; }
 @media (max-width: 359px) {
   .tower { --shift: 18px; --room: 34px; padding-left: 10px; }
   .jenga-row { gap: 5px; }
+  .brand { font-size: 13px; }
+  .top nav { gap: 2px; font-size: 12px; }
 }
 
 @media (min-width: 960px) {
