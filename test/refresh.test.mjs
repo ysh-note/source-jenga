@@ -33,6 +33,17 @@ test('카테고리 정제: 상위 도메인·URL 2개 제한, www 병합, 자사
   assert.deepEqual(c.domains[0].urls.map((u) => u.responses), [3, 2]);
 });
 
+test('경로에 휴대폰 번호가 든 URL 은 싣지 않는다', () => {
+  const urls = ['01012345678/223', '0161234567', 'post/01012345678', 'ok/223012345678'].map((p) => ({ url: `https://blog.naver.com/${p}`, responses: 1 }));
+  const raw = {
+    citations: { domains: [{ domain: 'blog.naver.com', responses: 4, urls }] },
+    graph: { sources: { entities: [{ id: 'e', answers: 5 }], links: [] } },
+    rankings: { rankings: [] },
+  };
+  const c = buildCategory({ key: 'k', name: 'n' }, raw, new Map(), {});
+  assert.deepEqual(c.domains[0].urls.map((u) => u.url), ['https://blog.naver.com/ok/223012345678']);
+});
+
 test('모델별 최다 출처는 15개로 자르기 전 전체 도메인에서 고른다', () => {
   const domains = Array.from({ length: 20 }, (_, i) => ({
     domain: `d${i}.kr`,

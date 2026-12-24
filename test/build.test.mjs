@@ -231,6 +231,12 @@ test('404 로 확인된 주소는 배지를 달고 링크하지 않는다', () =
   const html = read(`c/${cat.key}/index.html`);
   assert.match(html, /404 삭제 확인/);
   assert.doesNotMatch(html, /href="https:\/\/www\.iminlawyer\.com\/"/);
+  // /how 점검표도 같은 기준이다.
+  const how = read('how/index.html');
+  const dead = snapshot.urlCheck.results.filter((r) => r.result === 'dead_link');
+  assert.ok(dead.length > 0);
+  assert.match(how, /없는 페이지 \(404\)/);
+  for (const { url } of dead) assert.ok(!how.includes(`<a class="" href="${esc(safeUrl(url))}"`), url);
 });
 
 test('분야 제목에 쉼표 뒤 공백이 있고, 블록 도메인은 점 뒤에서 줄을 바꿀 수 있다', () => {
@@ -249,6 +255,40 @@ test('모든 og:image PNG 가 dist/og 에 있다', async () => {
     if (!existsSync(dist + decodeURIComponent(path).slice(1))) missing.push(path);
   }
   assert.deepEqual(missing, []);
+});
+
+test('스냅샷에 휴대폰 번호 경로 URL 이 없다', () => {
+  const urls = [...snapshot.categories.flatMap((c) => c.domains.flatMap((d) => d.urls)), ...snapshot.urlCheck.results];
+  assert.ok(urls.length > 0);
+  assert.deepEqual(urls.filter((u) => new URL(u.url).pathname.split('/').some((s) => /^01[016789]\d{7,8}$/.test(s))), []);
+});
+
+test('제출문은 글자 수 제한 안이고 실측 수치·증빙 파일이 맞는다', (t) => {
+  const text = readFileSync(`${root}docs/SUBMISSION.md`, 'utf8').replaceAll('\r\n', '\n');
+  const section = (name) => text.split(`## ${name}\n`)[1].split('\n## ')[0].trim();
+  for (const [name, max] of [['작품 설명', 1980], ['쓴 도구', 480]]) {
+    const body = section(name);
+    const lf = [...body].length;
+    const crlf = lf + body.split('\n').length - 1;
+    t.diagnostic(`${name}: LF ${lf}자, CRLF ${crlf}자 (한도 ${max})`);
+    assert.ok(crlf <= max, `${name} ${crlf}`);
+  }
+  const blog = (group) => {
+    const sum = (field) => snapshot.categories.reduce((s, c) => s + c.metrics.naverBlog[group][field], 0);
+    return `${((sum('responses') / sum('answers')) * 100).toFixed(1)}%(${sum('responses')}/${sum('answers')})`;
+  };
+  const { ok = 0, redirect = 0, bot_blocked: blocked = 0, dead_link: dead = 0 } = snapshot.urlCheck.summary;
+  const body = section('작품 설명');
+  for (const fact of [blog('search'), blog('api'), `외부 URL ${snapshot.urlCheck.checked}건: 정상·리디렉션 ${ok + redirect}, 차단 ${blocked}, 404 ${dead}`]) {
+    assert.ok(body.includes(fact), fact);
+  }
+  for (const [kind, label] of [['c', '/c/'], ['e', '/e/'], ['s', '/s/']]) {
+    assert.ok(body.includes(`${label} ${pages.filter((p) => p.startsWith(`${kind}/`)).length}`), label);
+  }
+  const html = pages.filter((p) => p !== '404.html').length;
+  assert.ok(body.includes(`총 ${html}개 정적 HTML`), `정적 HTML ${html}`);
+  assert.ok(body.includes(`OG PNG ${readdirSync(`${dist}og`, { recursive: true }).filter((f) => f.endsWith('.png')).length}장`));
+  for (const f of ['phone-check.md', 'phone-layout.md', 'phone2.png', 'demo.mp4']) assert.ok(existsSync(`${root}docs/${f}`), f);
 });
 
 test('서버는 dist 밖을 읽지 않는다', async () => {

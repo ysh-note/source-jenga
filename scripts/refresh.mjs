@@ -199,6 +199,9 @@ function parseRankings(body) {
   return map;
 }
 
+/** 경로 조각이 휴대폰 번호인 주소(블로그 아이디 등)는 개인 연락처가 드러날 수 있어 싣지 않는다. */
+const hasPhoneSegment = (url) => (URL.parse(url)?.pathname.split('/') ?? []).some((s) => /^01[016789]\d{7,8}$/.test(s));
+
 export function buildCategory(info, raw, modelInfo, curated) {
   const graph = unwrap(raw.graph);
   const cit = unwrap(raw.citations);
@@ -241,7 +244,7 @@ export function buildCategory(info, raw, modelInfo, curated) {
     const row = domainMap.get(domain) ?? { domain, type: d.type ?? 'other', responses: 0, urls: [], byModel: {} };
     row.responses += num(d.responses) ?? 0;
     for (const u of d.urls ?? []) {
-      if (/^https?:\/\//i.test(u?.url)) row.urls.push({ url: u.url, title: String(u.title ?? '').slice(0, 120), responses: num(u.responses) ?? 0 });
+      if (/^https?:\/\//i.test(u?.url) && !hasPhoneSegment(u.url)) row.urls.push({ url: u.url, title: String(u.title ?? '').slice(0, 120), responses: num(u.responses) ?? 0 });
     }
     for (const m of d.by_model ?? []) {
       row.byModel[m.model_id] = (row.byModel[m.model_id] ?? 0) + (num(m.responses) ?? 0);
