@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.cache/
+.vercel/
+.DS_Store
+public/.og-tmp/
+public/.og-old/
